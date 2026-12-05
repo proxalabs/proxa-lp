@@ -174,18 +174,14 @@ export const PHOTOS = {
     alt: 'A trainer pointing to charts on a flip chart',
     source: 'https://www.pexels.com/photo/a-man-in-corporate-attire-pointing-at-charts-on-a-whiteboard-7877029/',
   },
-  // The home page hero. Edited from the original: the photograph sits in the lower right of
-  // a wider, taller frame (the hero's 2400 by 1815 shape), its top and left edges dissolving
-  // into plain wall colour, and the grey-white room is brightened and warmed a little, so the
-  // picture can fade into the hero's background behind the headline.
-  'team-around-laptop': {
-    base: '/assets/photos/team-around-laptop',
+  // The home page hero, supplied by the site owner (2026-12-05) and used as given.
+  'team-lounge': {
+    base: '/assets/photos/team-lounge',
     widths: [900, 1600, 2400],
     width: 2400,
-    height: 1815,
-    alt: 'Four colleagues gathered around a laptop at a table in a bright white office',
-    source: 'https://www.pexels.com/photo/group-of-people-having-a-brainstorming-7550400/',
-    photographer: 'MART PRODUCTION',
+    height: 1628,
+    alt: 'Four smiling colleagues talking on the floor of a sunny loft office, a laptop on a low table and a golden retriever resting beside them',
+    suppliedBy: 'site owner',
   },
 }
 
