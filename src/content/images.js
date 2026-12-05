@@ -175,8 +175,8 @@ export const PHOTOS = {
     source: 'https://www.pexels.com/photo/a-man-in-corporate-attire-pointing-at-charts-on-a-whiteboard-7877029/',
   },
   // The home page hero, supplied by the site owner (2026-12-05) and used as given.
-  'team-lounge': {
-    base: '/assets/photos/team-lounge',
+  'team-lounge-clean': {
+    base: '/assets/photos/team-lounge-clean',
     widths: [900, 1600, 2400],
     width: 2400,
     height: 1628,
