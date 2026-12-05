@@ -223,7 +223,7 @@ h1,h2,h3,h4 { font-family:var(--font-manrope),sans-serif; }
    left and top edges fade into the hero's background, a warm white matched to the room's
    wall, so the headline always stands on a plain surface. */
 .photo-hero { --hero-h:clamp(500px,calc(100vh - 68px),860px); position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; margin-top:68px; height:var(--hero-h); padding:0 max(56px,calc((100% - 1200px) / 2)); background:linear-gradient(180deg,#eceae3 0%,#f3f1eb 46%,#f7f6f2 100%); }
-.photo-hero-picture { position:absolute; right:0; bottom:0; z-index:-1; width:min(70%,calc(var(--hero-h) * 1.72)); aspect-ratio:2400 / 1815; -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 22%),linear-gradient(180deg,transparent 0,#000 18%); -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg,transparent 0,#000 22%),linear-gradient(180deg,transparent 0,#000 18%); mask-composite:intersect; }
+.photo-hero-picture { position:absolute; right:0; bottom:0; z-index:-1; width:min(70%,calc(var(--hero-h) * 1.72)); aspect-ratio:2400 / 1628; -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 22%),linear-gradient(180deg,transparent 0,#000 18%); -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg,transparent 0,#000 22%),linear-gradient(180deg,transparent 0,#000 18%); mask-composite:intersect; }
 .photo-hero-picture img { display:block; width:100%; height:100%; object-fit:cover; }
 .photo-hero-words { max-width:560px; padding-bottom:4vh; }
 .photo-hero-eyebrow { margin-bottom:var(--space-3); }

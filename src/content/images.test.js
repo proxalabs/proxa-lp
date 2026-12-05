@@ -18,8 +18,9 @@ for (const [kind, set] of Object.entries({ PHOTOS, SCREENS })) {
   })
 }
 
-test('every stock photo records where it came from', () => {
+test('every photo records where it came from: its Pexels page, or who supplied it', () => {
   for (const [name, photo] of Object.entries(PHOTOS)) {
+    if (photo.suppliedBy) continue
     assert.match(photo.source, /^https:\/\/www\.pexels\.com\/photo\//, `${name} needs its source page`)
   }
 })

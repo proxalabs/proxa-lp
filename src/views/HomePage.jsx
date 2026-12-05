@@ -43,7 +43,7 @@ export default function HomePage({ content }) {
         subhead={c('hero.subhead')}
         primaryCta={{ label: c('hero.ctaLabel'), href: hrefFor("about") }}
         secondaryLink={{ label: "Explore our platform", href: hrefFor("platform") }}
-        photo="team-around-laptop"
+        photo="team-lounge"
       />
 
       <div className="logo-band">
