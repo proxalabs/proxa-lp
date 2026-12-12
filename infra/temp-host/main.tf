@@ -4,7 +4,8 @@
 # are in place: see "Going live" below.
 #
 # Everything here is its own, separate set of resources (own network, own server), tagged
-# Project = proxa-lp-temp. It shares nothing with Forge, Stage or Trace.
+# Project = proxa-lp-temp. It shares nothing with Forge, Stage or Trace, except Forge's web
+# firewall on the CloudFront distribution.
 #
 #   Create / update:  terraform init && terraform apply
 #   Put the site on:  ./deploy.sh            (see that file)
@@ -88,17 +89,23 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
+# CloudFront's own addresses, so the server only answers CloudFront and the firewall can't be skipped.
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  name = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
 resource "aws_security_group" "web" {
-  name        = "${local.name}-web"
+  name = "${local.name}-web"
+  # stale wording (web is CloudFront-only now), but changing it replaces the group
   description = "Temporary site host: web from anywhere, SSH from one address"
   vpc_id      = aws_vpc.this.id
 
   ingress {
-    description = "Web"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    description     = "Web from CloudFront only"
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront.id]
   }
   ingress {
     description = "SSH for deploys"
@@ -284,8 +291,15 @@ resource "aws_cloudfront_function" "apex_redirect" {
   JS
 }
 
+# The web firewall is Forge's CloudFront one, borrowed. Looked up by name: this repo is public.
+data "aws_wafv2_web_acl" "cloudfront" {
+  name  = "proxa-forge-cloudfront"
+  scope = "CLOUDFRONT"
+}
+
 resource "aws_cloudfront_distribution" "this" {
   enabled             = true
+  web_acl_id          = data.aws_wafv2_web_acl.cloudfront.arn
   comment             = "Proxa Labs website (proxa-lp)"
   price_class         = "PriceClass_100"
   wait_for_deployment = false

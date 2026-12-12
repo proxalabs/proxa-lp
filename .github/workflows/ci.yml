@@ -9,6 +9,10 @@ concurrency:
   group: ci-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
+# read-only token, nothing here writes to the repo
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build
