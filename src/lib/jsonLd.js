@@ -1,3 +1,5 @@
+import { COMPANY, INSITEX, PRODUCTS } from '../content/company.js';
+import { slugify } from '../fields/slugRules.js';
 import { SITE_URL, OG_IMAGE, SITE_NAME } from './site.js';
 import { parseYouTubeId, youTubeThumb } from './videos.js';
 
@@ -21,10 +23,15 @@ export function toIsoDate(d) {
 }
 
 const ORG_ID = `${SITE_URL}/#org`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
 const LOGO_URL = `${SITE_URL}/assets/proxa_horiz.png`;
 
-// Site-wide graph, rendered once in the root layout: who publishes the site, and
-// that it has a search box (which lets search engines offer a sitelinks search).
+// One id per person, so search engines know that the founder named on every page, the
+// author of an article and the person on an author page are the same.
+export const personId = (name) => `${SITE_URL}/#person-${slugify(name)}`;
+
+// Site-wide graph, rendered once in the root layout: who publishes the site and who
+// founded it, and that the site has a search box.
 export function buildSiteLd() {
   return {
     '@context': 'https://schema.org',
@@ -33,22 +40,29 @@ export function buildSiteLd() {
         '@type': 'Organization',
         '@id': ORG_ID,
         name: SITE_NAME,
-        legalName: 'Proxa Labs LLC',
+        legalName: COMPANY.legalName,
         url: `${SITE_URL}/`,
         logo: { '@type': 'ImageObject', url: LOGO_URL, width: 600, height: 137 },
         image: OG_IMAGE,
-        description: 'The AI implementation partner built for biopharma commercial learning: advisory, an AI platform, and structured experimentation.',
-        address: {
-          '@type': 'PostalAddress',
-          streetAddress: '591 Collaboration Way, Suite 613',
-          addressLocality: 'Newark',
-          addressRegion: 'DE',
-          addressCountry: 'US',
-        },
+        description: COMPANY.description,
+        disambiguatingDescription: COMPANY.disambiguation,
+        address: { '@type': 'PostalAddress', ...COMPANY.address },
+        founder: { '@id': personId(COMPANY.founder.name) },
+        contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: `${SITE_URL}/contact`, availableLanguage: 'English' },
+        knowsAbout: COMPANY.topics,
+        sameAs: COMPANY.profiles.length ? COMPANY.profiles : undefined,
+      },
+      {
+        '@type': 'Person',
+        '@id': personId(COMPANY.founder.name),
+        name: COMPANY.founder.name,
+        jobTitle: COMPANY.founder.jobTitle,
+        award: COMPANY.founder.award,
+        worksFor: { '@id': ORG_ID },
       },
       {
         '@type': 'WebSite',
-        '@id': `${SITE_URL}/#website`,
+        '@id': WEBSITE_ID,
         url: `${SITE_URL}/`,
         name: SITE_NAME,
         inLanguage: 'en-US',
@@ -67,7 +81,7 @@ export function buildSiteLd() {
 // data layer returns: title, description, thumb, isoDate, updatedAt, author…
 export function buildArticleLd(article, url, type = 'BlogPosting') {
   const image = article.ogImage || article.thumb;
-  const authorName = !article.hideAuthor && article.author && article.author.name;
+  const author = !article.hideAuthor && article.author && article.author.name ? article.author : null;
   return {
     '@context': 'https://schema.org',
     '@type': type,
@@ -79,11 +93,40 @@ export function buildArticleLd(article, url, type = 'BlogPosting') {
     datePublished: article.isoDate || undefined,
     dateModified: article.updatedAt || article.isoDate || undefined,
     // A hidden or missing author is attributed to the organisation.
-    author: authorName ? { '@type': 'Person', name: authorName } : { '@id': ORG_ID },
+    author: author
+      ? { '@type': 'Person', '@id': personId(author.name), name: author.name, jobTitle: author.role || undefined, url: author.slug ? `${SITE_URL}/authors/${author.slug}` : undefined }
+      : { '@id': ORG_ID },
     publisher: { '@type': 'Organization', '@id': ORG_ID, name: SITE_NAME, logo: { '@type': 'ImageObject', url: LOGO_URL } },
     articleSection: article.pillar || undefined,
     keywords: article.tags && article.tags.length ? article.tags.join(', ') : undefined,
+    wordCount: article.words || undefined,
+    isPartOf: { '@id': WEBSITE_ID },
     inLanguage: 'en-US',
+  };
+}
+
+// An author's own page. `author` is the shape the data layer returns (lib/data/authors.ts).
+export function buildAuthorLd(author) {
+  const url = `${SITE_URL}/authors/${author.slug}`;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    '@id': url,
+    url,
+    name: author.name,
+    isPartOf: { '@id': WEBSITE_ID },
+    inLanguage: 'en-US',
+    mainEntity: {
+      '@type': 'Person',
+      '@id': personId(author.name),
+      name: author.name,
+      jobTitle: author.role || undefined,
+      description: author.bio || undefined,
+      image: author.headshot ? absUrl(author.headshot) : undefined,
+      url,
+      sameAs: author.links && author.links.length ? author.links : undefined,
+      worksFor: { '@id': ORG_ID },
+    },
   };
 }
 
@@ -141,26 +184,69 @@ export function buildVideosLd(videos) {
   return graph.length ? { '@context': 'https://schema.org', '@graph': graph } : null;
 }
 
-// What kind of thing each fixed page is. Anything not listed is a plain WebPage.
-const PAGE_TYPES = {
-  about: 'AboutPage',
-  contact: 'ContactPage',
-  platform: 'Service',
-  advisory: 'Service',
-  literacy: 'Service',
-  insitex: 'Service',
-  content: 'Service',
-  proxalab: 'Service',
-};
+// Fixed pages that are more than a plain WebPage, and the ones about the company itself.
+const PAGE_TYPES = { about: 'AboutPage', contact: 'ContactPage' };
+const ABOUT_ORG = new Set(['home', 'about', 'contact']);
 
-// Structured data for a fixed marketing page: { name, description, url }.
-export function buildPageLd(pageId, { name, description, url }) {
-  const type = PAGE_TYPES[pageId] || 'WebPage';
-  const base = { '@context': 'https://schema.org', '@type': type, name, description: description || undefined, url };
-  if (type === 'Service') {
-    return { ...base, serviceType: name, provider: { '@id': ORG_ID }, areaServed: 'US', audience: { '@type': 'BusinessAudience', audienceType: 'Biopharma commercial learning and development leaders' } };
+// The audience of everything Proxa Labs sells.
+const AUDIENCE = { '@type': 'BusinessAudience', audienceType: 'Biopharma commercial learning and development leaders' };
+
+const software = ({ name, category, description }, url) => ({
+  '@type': 'SoftwareApplication',
+  '@id': `${url}${url.includes('#') ? '' : '#software'}`,
+  name,
+  description,
+  url,
+  applicationCategory: 'BusinessApplication',
+  applicationSubCategory: category,
+  operatingSystem: 'Web browser',
+  publisher: { '@id': ORG_ID },
+});
+
+// What a page sells, if anything: the software on the product pages, a service on the others.
+// No ratings or prices: there are none to report, and inventing them breaks search rules.
+function offeringLd(pageId, { name, description, url }) {
+  if (pageId === 'insitex') return { ...software(INSITEX, url), audience: AUDIENCE };
+  if (pageId === 'platform') {
+    return {
+      ...software({ name: `${SITE_NAME} AI Platform`, category: 'AI learning platform', description }, url),
+      audience: AUDIENCE,
+      hasPart: PRODUCTS.map((p) => software(p, `${url}#${p.id}`)),
+    };
   }
-  return { ...base, isPartOf: { '@id': `${SITE_URL}/#website` }, about: type === 'WebPage' ? undefined : { '@id': ORG_ID } };
+  if (['advisory', 'literacy', 'content', 'proxalab'].includes(pageId)) {
+    return { '@type': 'Service', '@id': `${url}#service`, name, description, url, serviceType: name, provider: { '@id': ORG_ID }, areaServed: 'US', audience: AUDIENCE };
+  }
+  return null;
+}
+
+// Structured data for a fixed marketing page: { name, description, url, image, updatedAt }.
+// The page itself comes first, then what it offers.
+/**
+ * @param {string} pageId
+ * @param {{ name: string, description?: string, url: string, image?: string, updatedAt?: string }} page
+ */
+export function buildPageLd(pageId, { name, description, url, image, updatedAt }) {
+  const offering = offeringLd(pageId, { name, description, url });
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': PAGE_TYPES[pageId] || 'WebPage',
+        '@id': url,
+        url,
+        name,
+        description,
+        inLanguage: 'en-US',
+        isPartOf: { '@id': WEBSITE_ID },
+        about: ABOUT_ORG.has(pageId) ? { '@id': ORG_ID } : undefined,
+        mainEntity: offering ? { '@id': offering['@id'] } : undefined,
+        primaryImageOfPage: image ? { '@type': 'ImageObject', url: absUrl(image) } : undefined,
+        dateModified: updatedAt,
+      },
+      ...(offering ? [offering] : []),
+    ],
+  };
 }
 
 // A listing page (blog, news, case studies) with its items in order.
@@ -171,7 +257,7 @@ export function buildCollectionLd({ name, description, url, type = 'CollectionPa
     name,
     description: description || undefined,
     url,
-    isPartOf: { '@id': `${SITE_URL}/#website` },
+    isPartOf: { '@id': WEBSITE_ID },
     publisher: { '@id': ORG_ID },
     mainEntity: {
       '@type': 'ItemList',

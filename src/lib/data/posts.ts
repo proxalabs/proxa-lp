@@ -1,5 +1,6 @@
 import { cache } from 'react'
 
+import { slugify } from '@/fields/slugRules'
 import { dateTs } from '@/lib/blog'
 import { lexicalToBody, lexicalToInlineHtml, lexicalToText, readTimeFor } from '@/lib/lexical'
 import type { Author, Category, Post } from '@/payload-types'
@@ -21,7 +22,9 @@ export type ArticleCard = {
   isoDate: string | null
   updatedAt: string
   readTime: string
-  author: { name: string; role: string; bio: string; headshot: string }
+  /** `slug` is the author's page (/authors/<slug>). */
+  author: { name: string; role: string; bio: string; headshot: string; slug: string }
+  hideAuthor: boolean
   thumb: string
   cardImage: string
   cardImageAlt: string
@@ -30,7 +33,7 @@ export type ArticleCard = {
 }
 
 export type Article = ArticleCard & {
-  hideAuthor: boolean
+  words: number
   summary: string
   hideSummary: boolean
   showHero: boolean
@@ -65,7 +68,9 @@ function toCard(post: Post): ArticleCard {
       role: author?.title || '',
       bio: author?.bio || '',
       headshot: mediaUrl(author?.headshot, 'thumbnail'),
+      slug: slugify(author?.name || ''),
     },
+    hideAuthor: Boolean(post.hideAuthor),
     thumb: mediaUrl(post.heroImage, 'hero'),
     cardImage: mediaUrl(post.cardImage, 'card') || mediaUrl(post.heroImage, 'card'),
     cardImageAlt: mediaAlt(post.cardImage) || mediaAlt(post.heroImage),
@@ -88,7 +93,7 @@ function toArticle(post: Post): Article {
     }))
   return {
     ...toCard(post),
-    hideAuthor: Boolean(post.hideAuthor),
+    words: lexicalToText(post.content).split(/\s+/).filter(Boolean).length,
     summary: lexicalToInlineHtml(post.summary),
     hideSummary: Boolean(post.hideSummary),
     showHero: Boolean(post.showHero),
@@ -124,5 +129,17 @@ export const getPost = cache(async (slug: string): Promise<Article | null> => {
     pagination: false,
     ...(await readOptions()),
   })
-  return docs[0] ? toArticle(docs[0]) : null
+  if (!docs[0]) return null
+  const article = toArticle(docs[0])
+  return article.related.length ? article : { ...article, related: await latestOthers(article.slug) }
 })
+
+// "Keep reading" for a post whose editor picked nothing: the newest other posts. Without it
+// an article is a dead end, for readers and for crawlers that follow links.
+async function latestOthers(slug: string): Promise<Article['related']> {
+  return (await getPosts())
+    .filter((p) => p.slug !== slug && !p.noindex)
+    .sort((a, b) => dateTs(b.date) - dateTs(a.date))
+    .slice(0, 3)
+    .map((p, i) => ({ title: p.title, href: `/blog/${p.slug}`, pillar: p.pillar, meta: [p.date, p.readTime].filter(Boolean).join(' • '), variant: i + 1 }))
+}

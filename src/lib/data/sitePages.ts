@@ -3,8 +3,9 @@ import { cache } from 'react'
 
 import { MANIFEST, defaultsFor } from '@/content/manifest'
 import { mergeMenus } from '@/content/navConfig'
+import { shareCardFor } from '@/content/shareCards'
 import { fieldName, resolveContent } from '@/lib/pageContent'
-import { NOINDEX_PAGES, PAGE_DESCRIPTIONS, PAGE_TITLES } from '@/lib/pageMeta'
+import { COPY_UPDATED, NOINDEX_PAGES, PAGE_DESCRIPTIONS, PAGE_TITLES } from '@/lib/pageMeta'
 import { PAGE_PATHS } from '@/lib/routes'
 import { buildMetadata } from '@/lib/seo'
 import type { Media, Navigation } from '@/payload-types'
@@ -49,13 +50,19 @@ export const getPageData = cache(async (pageId: string): Promise<PageData> => {
   }
 })
 
+/** The day a fixed page's words last changed: in the CMS, or in the built-in copy. */
+export const copyUpdated = (pageId: string, cmsUpdatedAt?: string): string | undefined => {
+  const builtIn = (COPY_UPDATED as Record<string, string>)[pageId]
+  return cmsUpdatedAt && (!builtIn || cmsUpdatedAt.slice(0, 10) > builtIn) ? cmsUpdatedAt : builtIn
+}
+
 export async function fixedPageMetadata(pageId: string): Promise<Metadata> {
   const { seo } = await getPageData(pageId)
   return buildMetadata({
     title: seo.title?.trim() || titles[pageId] || titles.home,
     description: seo.description?.trim() || descriptions[pageId] || descriptions.home,
     path: paths[pageId] || '/',
-    image: seo.image,
+    image: seo.image || shareCardFor(pageId),
     noindex: NOINDEX_PAGES.has(pageId) || Boolean(seo.noindex),
   })
 }

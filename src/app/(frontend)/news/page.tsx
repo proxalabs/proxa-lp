@@ -2,16 +2,16 @@ import type { Metadata } from 'next'
 
 import JsonLd from '@/components/JsonLd'
 import { isNewsCategory } from '@/lib/blog'
+import { listingMetadata } from '@/lib/data/listing'
 import { getPosts } from '@/lib/data/posts'
-import { PAGE_DESCRIPTIONS, PAGE_TITLES } from '@/lib/pageMeta'
+import { PAGE_DESCRIPTIONS } from '@/lib/pageMeta'
 import { buildBreadcrumbLd, buildCollectionLd } from '@/lib/jsonLd'
-import { buildMetadata } from '@/lib/seo'
 import { SITE_URL } from '@/lib/site'
 import NewsIndexPage from '@/views/NewsIndexPage'
 
 export const revalidate = 300
 
-export const metadata: Metadata = buildMetadata({ title: PAGE_TITLES.newsHub, description: PAGE_DESCRIPTIONS.newsHub, path: '/news' })
+export const generateMetadata = (): Promise<Metadata> => listingMetadata('newsHub')
 
 export default async function Page() {
   const articles = await getPosts()

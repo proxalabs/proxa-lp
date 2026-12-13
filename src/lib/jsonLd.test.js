@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { buildArticleLd, buildBreadcrumbLd, buildCollectionLd, buildFaqLd, buildPageLd, buildSiteLd, buildVideosLd, jsonLdString } from './jsonLd.js'
+import { COMPANY, PRODUCTS } from '../content/company.js'
+import { buildArticleLd, buildAuthorLd, buildBreadcrumbLd, buildCollectionLd, buildFaqLd, buildPageLd, buildSiteLd, buildVideosLd, jsonLdString, personId } from './jsonLd.js'
 
 test('jsonLdString cannot close its own script tag', () => {
   const out = jsonLdString({ name: '</script><script>alert(1)</script>' })
@@ -38,7 +39,8 @@ test('an article is a BlogPosting with dates, an absolute image and its author',
   assert.deepEqual(ld.image, [`${SITE}/api/media/file/a.png`])
   assert.equal(ld.datePublished, '2026-06-22T00:00:00.000Z')
   assert.equal(ld.dateModified, '2026-07-01T10:00:00.000Z')
-  assert.deepEqual(ld.author, { '@type': 'Person', name: 'John Royer' })
+  assert.equal(ld.author['@type'], 'Person')
+  assert.equal(ld.author.name, 'John Royer')
   assert.equal(ld.publisher['@id'], `${SITE}/#org`)
   assert.equal(ld.mainEntityOfPage['@id'], `${SITE}/blog/the-readiness-gap`)
   assert.equal(ld.articleSection, 'Evidence')
@@ -88,13 +90,74 @@ test('videos without a thumbnail or date are left out rather than emitted invali
   assert.equal(buildVideosLd([]), null)
 })
 
+test('the organisation says who founded it, what it knows and how to reach it', () => {
+  const graph = buildSiteLd()['@graph']
+  const org = graph.find((n) => n['@type'] === 'Organization')
+  const founder = graph.find((n) => n['@type'] === 'Person')
+  assert.equal(org.founder['@id'], founder['@id'])
+  assert.equal(founder.name, COMPANY.founder.name)
+  assert.equal(founder.worksFor['@id'], `${SITE}/#org`)
+  assert.equal(org.contactPoint.url, `${SITE}/contact`)
+  assert.deepEqual(org.knowsAbout, COMPANY.topics)
+  assert.deepEqual(org.sameAs || [], COMPANY.profiles)
+  for (const url of COMPANY.profiles) assert.match(url, /^https:\/\//)
+})
+
+// Every fixed page is a WebPage, plus the thing it is about where there is one.
+const pageNodes = (id, extra = {}) => buildPageLd(id, { name: 'N', description: 'D', url: `${SITE}/${id}`, ...extra })['@graph']
+
+test('every fixed page is a page of the site, in English', () => {
+  for (const [id, type] of [['home', 'WebPage'], ['about', 'AboutPage'], ['contact', 'ContactPage'], ['newsletter', 'WebPage'], ['advisory', 'WebPage']]) {
+    const [page] = pageNodes(id)
+    assert.equal(page['@type'], type)
+    assert.equal(page['@id'], `${SITE}/${id}`)
+    assert.equal(page.isPartOf['@id'], `${SITE}/#website`)
+    assert.equal(page.inLanguage, 'en-US')
+  }
+})
+
+test('the home, about and contact pages are about the organisation', () => {
+  for (const id of ['home', 'about', 'contact']) assert.equal(pageNodes(id)[0].about['@id'], `${SITE}/#org`)
+})
+
+test('a page carries its share image and the day its copy changed', () => {
+  const [page] = pageNodes('about', { image: '/og/about.jpg', updatedAt: '2026-12-13' })
+  assert.equal(page.primaryImageOfPage.url, `${SITE}/og/about.jpg`)
+  assert.equal(page.dateModified, '2026-12-13')
+})
+
 test('a service page names the organisation as its provider', () => {
-  const ld = buildPageLd('advisory', { name: 'Advisory', description: 'D', url: `${SITE}/advisory` })
-  assert.equal(ld['@type'], 'Service')
-  assert.equal(ld.provider['@id'], `${SITE}/#org`)
-  assert.equal(buildPageLd('about', { name: 'About', url: `${SITE}/about` })['@type'], 'AboutPage')
-  assert.equal(buildPageLd('contact', { name: 'Contact', url: `${SITE}/contact` })['@type'], 'ContactPage')
-  assert.equal(buildPageLd('newsletter', { name: 'Newsletter', url: `${SITE}/newsletter` })['@type'], 'WebPage')
+  const [page, service] = pageNodes('advisory')
+  assert.equal(service['@type'], 'Service')
+  assert.equal(service.provider['@id'], `${SITE}/#org`)
+  assert.equal(page.mainEntity['@id'], service['@id'])
+})
+
+test('the platform is software made of its four products, with no invented rating or price', () => {
+  const [page, platform] = pageNodes('platform')
+  assert.equal(platform['@type'], 'SoftwareApplication')
+  assert.equal(page.mainEntity['@id'], platform['@id'])
+  assert.deepEqual(platform.hasPart.map((p) => p.name), PRODUCTS.map((p) => p.name))
+  for (const product of platform.hasPart) {
+    assert.equal(product['@type'], 'SoftwareApplication')
+    assert.match(product.url, /\/platform#(forge|cue|stage|trace)$/)
+  }
+  assert.equal(pageNodes('insitex')[1].name, 'InsiteX LMS')
+  assert.doesNotMatch(JSON.stringify(pageNodes('platform')), /"(aggregateRating|review|offers)":/)
+})
+
+test('an author is the same person in their articles and on their own page', () => {
+  const article = buildArticleLd({ title: 'T', author: { name: 'John Royer', role: 'Partner', slug: 'john-royer' }, words: 900 }, `${SITE}/blog/t`)
+  const profile = buildAuthorLd({ name: 'John Royer', role: 'Partner', bio: 'Bio.', slug: 'john-royer', headshot: '/api/media/file/j.jpg', links: ['https://www.linkedin.com/in/x'] })
+  assert.equal(article.author['@id'], personId('John Royer'))
+  assert.equal(article.author.url, `${SITE}/authors/john-royer`)
+  assert.equal(article.wordCount, 900)
+  assert.equal(profile['@type'], 'ProfilePage')
+  assert.equal(profile.mainEntity['@id'], article.author['@id'])
+  assert.equal(profile.mainEntity.image, `${SITE}/api/media/file/j.jpg`)
+  assert.deepEqual(profile.mainEntity.sameAs, ['https://www.linkedin.com/in/x'])
+  // The founder named on every page is that same person too.
+  assert.equal(buildSiteLd()['@graph'].find((n) => n['@type'] === 'Person')['@id'], article.author['@id'])
 })
 
 test('a listing page carries its items in order', () => {

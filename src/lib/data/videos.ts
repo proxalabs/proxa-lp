@@ -13,6 +13,7 @@ export type VideoView = {
   topic: string
   date: string
   isoDate: string | null
+  updatedAt: string
   description: string
   transcript: string
   captions: string
@@ -29,6 +30,7 @@ const toView = (v: Video): VideoView => ({
   topic: v.topic || '',
   date: displayDate(v.publishedDate),
   isoDate: v.publishedDate || null,
+  updatedAt: v.updatedAt,
   description: v.description || '',
   transcript: v.transcript || '',
   captions: mediaUrl(v.captions),

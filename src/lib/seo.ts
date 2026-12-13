@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 
+import { CARD_SIZE } from '@/content/shareCards'
+
 import { OG_IMAGE, SITE_NAME, SITE_URL } from './site'
 
 export type SeoInput = {
@@ -25,6 +27,9 @@ export function buildMetadata(input: SeoInput): Metadata {
   const url = input.canonical?.trim() || SITE_URL + (input.path === '/' ? '/' : input.path)
   const description = input.description?.trim() || undefined
   const image = absolute(input.image?.trim() || OG_IMAGE)
+  // Uploaded images can be any size; ours are known, and stating it lets a share preview
+  // show the large picture the first time a page is posted.
+  const ownCard = image.startsWith(`${SITE_URL}/og`)
   const article = input.type === 'article'
 
   return {
@@ -45,7 +50,7 @@ export function buildMetadata(input: SeoInput): Metadata {
       title: input.title,
       description,
       url,
-      images: [{ url: image }],
+      images: [{ url: image, alt: input.title, ...(ownCard ? CARD_SIZE : {}) }],
       ...(article && input.publishedTime ? { publishedTime: input.publishedTime } : {}),
       ...(article && input.modifiedTime ? { modifiedTime: input.modifiedTime } : {}),
       ...(article && input.authors?.length ? { authors: input.authors } : {}),
@@ -54,7 +59,7 @@ export function buildMetadata(input: SeoInput): Metadata {
       card: 'summary_large_image',
       title: input.title,
       description,
-      images: [image],
+      images: [{ url: image, alt: input.title }],
     },
   }
 }

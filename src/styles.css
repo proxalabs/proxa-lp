@@ -1352,10 +1352,14 @@ h1,h2,h3,h4 { font-family:var(--font-manrope),sans-serif; }
   background: var(--wh);
 }
 .upgrade-comparison-table {
+  display: block;
   max-width: none;
   border: none;
   border-radius: 0;
 }
+.upgrade-comparison-table thead,
+.upgrade-comparison-table tbody { display: block; }
+.upgrade-comparison-table th { text-align: left; }
 .upgrade-comparison-table .comparison-rail-head,
 .upgrade-comparison-table .comparison-rail-row {
   grid-template-columns: 1.35fr 1.4fr 1.25fr 1.45fr;

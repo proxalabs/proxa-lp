@@ -160,6 +160,14 @@
 .proxa-article .bio-name { font-family: var(--display); font-weight: 700; color: var(--ink); font-size: 1.08rem; margin: 0 0 2px; }
 .proxa-article .bio-role { font-family: var(--display); font-weight: 500; color: var(--coral-deep); font-size: .84rem; text-transform: uppercase; letter-spacing: .07em; margin: 0 0 12px; }
 .proxa-article .bio-text { font-size: .96rem; line-height: 1.6; color: var(--body); margin: 0; }
+.proxa-article .bio-name a { color: inherit; }
+
+/* author page */
+.proxa-article .author-head { display: flex; gap: 32px; align-items: flex-start; margin: 24px 0 56px; }
+.proxa-article .author-photo { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; flex: none; }
+.proxa-article .author-bio { color: var(--body); font-size: 1.05rem; line-height: 1.6; max-width: var(--measure); margin: 0; }
+.proxa-article .author-link { display: inline-block; margin: 16px 20px 0 0; font-family: var(--display); font-weight: 700; }
+@media (max-width: 860px) { .proxa-article .author-head { flex-direction: column; gap: 20px; } .proxa-article .author-photo { width: 96px; height: 96px; } }
 
 /* sidebar TOC + share */
 .proxa-article .sidebar { position: sticky; top: 96px; font-family: var(--display); }

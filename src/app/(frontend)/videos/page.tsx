@@ -1,16 +1,15 @@
 import type { Metadata } from 'next'
 
 import JsonLd from '@/components/JsonLd'
+import { listingMetadata } from '@/lib/data/listing'
 import { getVideos } from '@/lib/data/videos'
-import { PAGE_DESCRIPTIONS, PAGE_TITLES } from '@/lib/pageMeta'
 import { buildBreadcrumbLd, buildVideosLd } from '@/lib/jsonLd'
-import { buildMetadata } from '@/lib/seo'
 import { SITE_URL } from '@/lib/site'
 import VideoGalleryPage from '@/views/VideoGalleryPage'
 
 export const revalidate = 300
 
-export const metadata: Metadata = buildMetadata({ title: PAGE_TITLES.videos, description: PAGE_DESCRIPTIONS.videos, path: '/videos' })
+export const generateMetadata = (): Promise<Metadata> => listingMetadata('videos')
 
 export default async function Page() {
   const videos = await getVideos()

@@ -45,6 +45,8 @@ const nextConfig: NextConfig = {
         : []),
       // Self-hosted fonts never change; brand images change rarely.
       { source: '/fonts/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      // The brief behind a page that is itself hidden from search engines.
+      { source: '/future-proofing-your-organization.pdf', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
       { source: '/assets/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     ]
   },
@@ -62,8 +64,22 @@ const nextConfig: NextConfig = {
       { source: '/letsmeet', destination: '/contact', permanent: true },
       // The Resources page was removed; its menu held the articles.
       { source: '/resources', destination: '/blog', permanent: true },
+      // Still listed by search engines from the site before this one.
+      { source: '/about-proxa-labs', destination: '/about', permanent: true },
     ]
   },
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+const config = withPayload(nextConfig, { devBundleServerPackages: false })
+
+// Payload asks the browser for its light or dark setting on every address ("Critical-CH"), so
+// that the admin opens in the right colours. Chrome answers by dropping the page it is loading
+// and asking for it again, which cost every first visit to the public site a second round trip
+// (0.6 s on a phone). Only the admin uses the setting, so only the admin asks for it.
+const allHeaders = config.headers
+config.headers = async () =>
+  ((await allHeaders?.()) || []).map((rule) =>
+    rule.headers.some((h) => h.key === 'Critical-CH') ? { ...rule, source: '/admin/:path*' } : rule,
+  )
+
+export default config
