@@ -51,3 +51,9 @@ test('an article body becomes plain markdown', () => {
   ])
   assert.equal(md, ['Reps & managers read this.', '#### A heading', '- One\n- Two', '> Quoted.', 'Key takeaways:\n- T1', '**Q?** A.'].join('\n\n'))
 })
+
+test('no tag survives, however the HTML is nested or cut off', () => {
+  const md = (html) => bodyToMarkdown([{ type: 'p', html }])
+  for (const html of ['a <scr<b>ipt>b', 'a <<b>script>b', 'a <b', 'a <SCRIPT src="x">b</SCRIPT>']) assert.ok(!md(html).includes('<'), html)
+  assert.equal(md('if 2 &lt; 3 &amp;&amp; <em>so on</em>'), 'if 2 < 3 && so on')
+})

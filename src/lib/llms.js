@@ -51,10 +51,15 @@ export function buildLlmsTxt({ posts, caseStudies, videos, pages }) {
 }
 
 const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }
+// Text holds no bare "<" (lib/lexical.js escapes it), so each one opens a tag: keep what
+// follows the tag's end. Nothing can be left over to form a new tag.
+const withoutTags = (html) =>
+  html
+    .split('<')
+    .map((part, i) => (i ? part.slice(part.indexOf('>') + 1) : part))
+    .join('')
 const plain = (html) =>
-  String(html || '')
-    .replace(/<br\s*\/?>/g, '\n')
-    .replace(/<[^>]+>/g, '')
+  withoutTags(String(html || '').replace(/<br\s*\/?>/g, '\n'))
     .replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENTITIES[m])
     .trim()
 

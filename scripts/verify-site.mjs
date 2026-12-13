@@ -40,6 +40,12 @@ function jsonLd(path, html) {
 }
 const nodes = (blocks) => blocks.flatMap((b) => b['@graph'] || [b])
 const decode = (s) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+// Each part after the first starts inside a script; keep what follows its end.
+const withoutScripts = (html) =>
+  html
+    .split(/<script\b/i)
+    .map((part, i) => (i ? part.slice(part.search(/<\/script/i)) : part))
+    .join('')
 const shareImages = new Set()
 
 async function checkPage(path, { indexable = true } = {}) {
@@ -86,7 +92,7 @@ async function checkPage(path, { indexable = true } = {}) {
   if (imgsWithoutAlt) fail(path, `${imgsWithoutAlt} <img> without an alt attribute`)
 
   // Search engines drop FAQ data whose words are not on the page.
-  const text = decode(html.replace(/<script[\s\S]*?<\/script>/g, ''))
+  const text = decode(withoutScripts(html))
   const faq = graph.find((n) => n['@type'] === 'FAQPage')
   if (WITH_FAQ.includes(path) && !faq) fail(path, 'no FAQPage structured data')
   for (const q of faq?.mainEntity || []) {
