@@ -65,6 +65,7 @@ try {
   check((await text('/sitemap.xml')).includes('/blog/e2e-fresh-post</loc>'), 'the sitemap lists it')
   check((await text('/blog/rss.xml')).includes('E2E Fresh Post'), 'the feed lists it')
   check((await text('/llms.txt')).includes('E2E Fresh Post'), 'llms.txt lists it')
+  check((await text('/llms-full.txt')).includes('e2e-fresh-body'), 'llms-full.txt carries its text')
   check((await text('/search?q=E2E%20Fresh')).includes('/blog/e2e-fresh-post'), 'site search finds it')
 
   // ── unpublishing while a newer draft exists ────────────────────────────────
@@ -90,6 +91,19 @@ try {
   check((await text('/blog/e2e-authored-post')).includes('e2e-bio-one'), 'an article shows its author bio')
   await api('PATCH', `/api/authors/${author.json.doc?.id}`, { bio: 'e2e-bio-two' })
   check((await text('/blog/e2e-authored-post')).includes('e2e-bio-two'), 'editing the author updates the article immediately')
+  const profile = await text('/authors/e2e-author')
+  check(profile.includes('e2e-bio-two') && profile.includes('/blog/e2e-authored-post') && profile.includes('"@type":"ProfilePage"'), 'the author has a page with their bio and articles')
+  check((await text('/blog/e2e-authored-post')).includes('href="/authors/e2e-author"'), 'and the article links to it')
+  check((await text('/sitemap.xml')).includes('/authors/e2e-author</loc>'), 'and it is in the sitemap')
+  check((await status('/authors/nobody')) === 404, 'an unknown author is a 404')
+  check((await text('/blog/e2e-authored-post')).includes('href="/blog/e2e-new-address"'), 'an article with no related posts chosen still links to other articles')
+
+  // ── a listing opens to search engines with its first item ──────────────────
+  const listed = async () => [!/name="robots" content="noindex/.test(await text('/case-studies')), (await text('/sitemap.xml')).includes('/case-studies</loc>')]
+  const had = (await (await anon('/api/case-studies?limit=1')).json()).totalDocs > 0
+  if (!had) check((await listed()).every((x) => !x), 'an empty listing is kept from search engines')
+  await create('case-studies', { title: 'E2E Case', _status: 'published', client: 'E2E Client', summary: 'E2E summary' })
+  check((await listed()).every(Boolean), 'and opens to them when its first item is published')
 
   // ── drafts and trashed documents are invisible to the public ───────────────
   await create('posts', { title: 'E2E Secret Draft', _status: 'draft', content: rich('e2e-secret-body') }, '?draft=true')

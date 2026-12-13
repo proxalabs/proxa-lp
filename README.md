@@ -6,10 +6,8 @@ The Proxa Labs marketing site and its CMS, in one app:
 - **Payload CMS 3** runs inside the same app: the admin is at `/admin`, the API at `/api`.
 - **Postgres** stores the content. Uploaded media is kept on disk in `media/`.
 
-> **Not live yet.** The live site is still the previous Vite + Firebase build, deployed from
-> `main`. This branch has a temporary copy on AWS (`infra/temp-host/`) and no longer carries
-> the Firebase files or a deploy workflow. Do not merge it to `main` until production hosting
-> is set up.
+> **Live at https://www.proxalabs.com**, on the single AWS server in `infra/temp-host/`.
+> Merging to `main` does not deploy: run `infra/temp-host/deploy.sh` from the commit to release.
 
 ## Run it locally
 
@@ -75,9 +73,24 @@ navigation, redirects or a landing page's custom code.
 - Every page is server-rendered with its title, description, canonical URL, Open Graph and
   Twitter tags (`src/lib/seo.ts`).
 - Structured data is in the HTML: Organization, WebSite (with site search), BreadcrumbList,
-  BlogPosting, FAQPage, VideoObject, Service and listing pages (`src/lib/jsonLd.js`).
-- `/sitemap.xml`, `/robots.txt`, `/llms.txt` and `/blog/rss.xml` are generated from the CMS and
-  leave out anything marked "hide from search engines".
+  BlogPosting, ProfilePage, FAQPage, VideoObject, Service, SoftwareApplication and listing
+  pages (`src/lib/jsonLd.js`). The company facts it states are in `src/content/company.js`.
+- `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/llms-full.txt` and `/blog/rss.xml` are generated
+  from the CMS and leave out anything marked "hide from search engines".
+- `robots.txt` names the AI crawlers (ChatGPT, Claude, Perplexity, Gemini, …) and lets them in.
+- The questions and answers at the foot of the fixed pages are in `src/content/faqs.js`. Their
+  structured data is made from the same words, so the two cannot drift apart.
+- Each page has its own share card (`public/og`). Change the words in
+  `src/content/shareCards.js`, then run `node scripts/make-og-image.mjs`.
+- When you change what a fixed page says, move its date in `COPY_UPDATED` (`src/lib/pageMeta.js`).
+- Blog, News, Case studies and Videos stay out of search engines while they are empty, and
+  open up by themselves with their first item.
+- Every author with a published article has a page at `/authors/<name>`.
+- On the live server (`INDEXNOW=1`) a published change is announced to Bing and other engines
+  through IndexNow; `deploy.sh` announces the whole sitemap after a release. Google does not
+  use IndexNow and reads the sitemap.
+- To verify the site in Google Search Console and Bing Webmaster Tools, set
+  `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` and `NEXT_PUBLIC_BING_SITE_VERIFICATION`, then rebuild.
 - Unknown addresses return a real 404. Redirects from the CMS are permanent (308).
 - All navigation is real `<a href>` links.
 - Fonts are self-hosted (`public/fonts`, `src/fonts.css`). Uploaded images are resized to WebP.

@@ -7,14 +7,14 @@ import { SITE_URL } from '@/lib/site'
 // publish hook refreshes this route); the timer is a backstop.
 export const revalidate = 300
 
+const absolute = (path: string) => (/^https?:\/\//.test(path) ? path : SITE_URL + path)
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const { fixed, posts, caseStudies, pages } = await getIndexable()
-  const entry = (path: string, updatedAt?: string) => ({
-    url: SITE_URL + (path === '/' ? '/' : path),
+  const { fixed, authors, posts, caseStudies, pages } = await getIndexable()
+  const entry = ({ path, updatedAt, image }: { path: string; updatedAt?: string; image?: string }) => ({
+    url: absolute(path),
     ...(updatedAt ? { lastModified: new Date(updatedAt) } : {}),
+    ...(image ? { images: [absolute(image)] } : {}),
   })
-  return [
-    ...fixed.map((f) => entry(f.path, f.updatedAt)),
-    ...[...posts, ...caseStudies, ...pages].map((d) => entry(d.path, d.updatedAt)),
-  ]
+  return [...fixed, ...authors, ...posts, ...caseStudies, ...pages].map(entry)
 }

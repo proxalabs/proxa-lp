@@ -32,10 +32,10 @@ const FLOWS = [
 
 function ComparisonValue({ value, columnType, emphasis }) {
   if (value === true) {
-    return <span className={columnType === "insitehub" ? "comparison-yes" : "comparison-yes comparison-yes-dark"}>✓</span>;
+    return <span className={columnType === "insitehub" ? "comparison-yes" : "comparison-yes comparison-yes-dark"} role="img" aria-label="Yes">✓</span>;
   }
   if (value === false) {
-    return <span className="comparison-no">—</span>;
+    return <span className="comparison-no" role="img" aria-label="No">—</span>;
   }
   if (value === "partial") {
     return <span className="comparison-partial">partial</span>;
@@ -54,26 +54,32 @@ export default function UpgradeComparison({ eyebrow, heading, lead }) {
         </div>
 
         <div className="upgrade-comparison-shell">
-          <div className="comparison-rail upgrade-comparison-table" style={{ "--cmp-cols": COLUMNS.length }}>
-            <div className="comparison-rail-head">
-              <div className="comparison-rail-cell comparison-rail-feature-label">Capability</div>
-              {COLUMNS.map(column => (
-                <div key={column.label} className={column.type === "insitehub" ? "comparison-rail-cell comparison-rail-col-head comparison-rail-col-head-insitehub" : "comparison-rail-cell comparison-rail-col-head"}>
-                  {column.label}
-                </div>
-              ))}
-            </div>
-            {ROWS.map(row => (
-              <div key={row.label} className={row.emphasis ? "comparison-rail-row upgrade-best-row" : "comparison-rail-row"}>
-                <div className="comparison-rail-cell comparison-rail-feature-label">{row.label}</div>
-                {row.values.map((value, index) => (
-                  <div key={COLUMNS[index].label} className="comparison-rail-cell">
-                    <ComparisonValue value={value} columnType={COLUMNS[index].type} emphasis={row.emphasis} />
-                  </div>
+          {/* A real table, so that search engines and AI assistants can read which answer
+              belongs to which product; the grid styles lay it out as before. */}
+          <table className="comparison-rail upgrade-comparison-table">
+            <thead>
+              <tr className="comparison-rail-head">
+                <th scope="col" className="comparison-rail-cell comparison-rail-feature-label">Capability</th>
+                {COLUMNS.map(column => (
+                  <th key={column.label} scope="col" className={column.type === "insitehub" ? "comparison-rail-cell comparison-rail-col-head comparison-rail-col-head-insitehub" : "comparison-rail-cell comparison-rail-col-head"}>
+                    {column.label}
+                  </th>
                 ))}
-              </div>
-            ))}
-          </div>
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map(row => (
+                <tr key={row.label} className={row.emphasis ? "comparison-rail-row upgrade-best-row" : "comparison-rail-row"}>
+                  <th scope="row" className="comparison-rail-cell comparison-rail-feature-label">{row.label}</th>
+                  {row.values.map((value, index) => (
+                    <td key={COLUMNS[index].label} className="comparison-rail-cell">
+                      <ComparisonValue value={value} columnType={COLUMNS[index].type} emphasis={row.emphasis} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
           <div className="upgrade-flow-strip">
             <div className="t-eyebrow">When You Upgrade</div>

@@ -2,19 +2,15 @@ import type { Metadata } from 'next'
 
 import JsonLd from '@/components/JsonLd'
 import { getCaseStudies } from '@/lib/data/caseStudies'
-import { PAGE_DESCRIPTIONS, PAGE_TITLES } from '@/lib/pageMeta'
+import { listingMetadata } from '@/lib/data/listing'
+import { PAGE_DESCRIPTIONS } from '@/lib/pageMeta'
 import { buildBreadcrumbLd, buildCollectionLd } from '@/lib/jsonLd'
-import { buildMetadata } from '@/lib/seo'
 import { SITE_URL } from '@/lib/site'
 import CaseStudiesIndexPage from '@/views/CaseStudiesIndexPage'
 
 export const revalidate = 300
 
-export const metadata: Metadata = buildMetadata({
-  title: PAGE_TITLES.caseStudies,
-  description: PAGE_DESCRIPTIONS.caseStudies,
-  path: '/case-studies',
-})
+export const generateMetadata = (): Promise<Metadata> => listingMetadata('caseStudies')
 
 export default async function Page() {
   const caseStudies = await getCaseStudies()

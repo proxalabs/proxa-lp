@@ -4,7 +4,7 @@ import { isStaff, publishedNotTrashedOrStaff } from '../access'
 import { articleEditor, simpleEditor } from '../fields/richText'
 import { seoTab } from '../fields/seo'
 import { slugField } from '../fields/slug'
-import { ALL_ARTICLES } from '../hooks/revalidate'
+import { ALL_ARTICLES, ALL_AUTHORS } from '../hooks/revalidate'
 import { previewPath } from '../lib/preview'
 import { contentHooks, draftVersions } from './shared'
 
@@ -24,7 +24,7 @@ export const Posts: CollectionConfig = {
   versions: draftVersions,
   // A post shows on its own page, the blog index, the news hub, and as a
   // "keep reading" card on other posts.
-  hooks: contentHooks((doc) => [`/blog/${doc.slug}`, '/blog', '/news', ALL_ARTICLES]),
+  hooks: contentHooks((doc) => [`/blog/${doc.slug}`, '/blog', '/news', ALL_ARTICLES, ALL_AUTHORS]),
   fields: [
     { name: 'title', type: 'text', required: true },
     {

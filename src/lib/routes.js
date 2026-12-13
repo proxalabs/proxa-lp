@@ -59,7 +59,7 @@ export function pageKeyForPath(pathname) {
 // paths and the short links.
 export const RESERVED_SLUGS = new Set([
   ...Object.values(PAGE_PATHS).filter((p) => p !== '/').map((p) => p.slice(1)),
-  'admin', 'api', 'next', '_next', 'media', 'files', 'assets', 'forms',
+  'admin', 'api', 'next', '_next', 'media', 'files', 'assets', 'forms', 'authors',
   'proxa-labs', 'letsmeet', 'home',
   'sitemap.xml', 'robots.txt', 'llms.txt', 'favicon.ico',
 ])

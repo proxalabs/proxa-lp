@@ -8,3 +8,4 @@
 .faq-item summary::after { content: '+'; position: absolute; right: 4px; top: 16px; font-size: 1.5rem; font-weight: 400; color: #e06a3f; transition: transform .2s; }
 .faq-item[open] summary::after { transform: rotate(45deg); }
 .faq-answer { padding: 0 0 22px; color: #46525f; font-size: 1.02rem; line-height: 1.65; max-width: 660px; white-space: pre-line; }
+.faq-link { display: block; width: fit-content; margin-top: 12px; color: #0c1218; font-weight: 600; text-decoration: underline; text-decoration-color: #e06a3f; text-underline-offset: 4px; }

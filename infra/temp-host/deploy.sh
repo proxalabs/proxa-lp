@@ -65,6 +65,8 @@ Wants=network-online.target
 User=ubuntu
 WorkingDirectory=/opt/proxa-lp/app
 Environment=NODE_ENV=production
+# The live site tells search engines which pages an editor changes (src/lib/indexNow.js).
+Environment=INDEXNOW=1
 # Which build folder is live (NEXT_DIST_DIR=.next-a or .next-b), written by the deploy.
 EnvironmentFile=-/opt/proxa-lp/active-build
 ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -p 80
@@ -132,5 +134,8 @@ fi
 [ -d .next ] && rm -rf .next
 curl -s -o /dev/null -w "home page on the server: %{http_code}\n" http://127.0.0.1/
 REMOTE
+
+echo "==> Telling search engines that the pages may have changed (IndexNow)"
+node "$repo/scripts/indexnow.mjs" || echo "That did not work; search engines will find the changes on their own schedule." >&2
 
 echo "==> Done: $url"

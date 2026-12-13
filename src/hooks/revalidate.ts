@@ -9,14 +9,19 @@ import type {
 
 import { revalidatePath } from 'next/cache'
 
+import { pingIndexNow } from '../lib/indexNow.js'
+
 // Pages are statically generated. These hooks refresh exactly the pages a change
 // touches, so a publish is live (and crawlable) immediately, with no rebuild.
 
 /** Listings that change whenever any content is published or removed. */
-export const FEED_PATHS = ['/sitemap.xml', '/llms.txt', '/blog/rss.xml']
+export const FEED_PATHS = ['/sitemap.xml', '/llms.txt', '/llms-full.txt', '/blog/rss.xml']
 
 /** Every article page (authors, categories and "keep reading" cards appear on all of them). */
 export const ALL_ARTICLES = '/(frontend)/blog/[slug]'
+
+/** Every author page (each lists its author's articles). */
+export const ALL_AUTHORS = '/(frontend)/authors/[slug]'
 
 type AnyDoc = { id?: number | string; _status?: string | null; deletedAt?: string | null; [key: string]: unknown }
 
@@ -85,6 +90,7 @@ export function revalidateCollection(
     if (!paths.length) return
     if (opts.layout) safeRevalidate('/', 'layout')
     refresh([...paths, ...FEED_PATHS])
+    void pingIndexNow(paths)
   }
   const key = (collection: CollectionConfig, id: unknown) => `${collection.slug}:${id}`
 
@@ -123,6 +129,7 @@ export function revalidateGlobal(paths: string[], opts: Options = {}): GlobalAft
     if (context.disableRevalidate) return doc
     if (opts.layout) safeRevalidate('/', 'layout')
     refresh(paths)
+    void pingIndexNow(paths)
     return doc
   }
 }

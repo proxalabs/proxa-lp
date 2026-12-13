@@ -62,6 +62,7 @@ export default function PlatformPage({ content }) {
       />
 
       <ProductShowcase
+        id="cue"
         product="atlas"
         eyebrow={c('cue.eyebrow')}
         tagline={c('cue.tagline')}
@@ -78,6 +79,7 @@ export default function PlatformPage({ content }) {
       />
 
       <ProductShowcase
+        id="stage"
         product="echo"
         eyebrow={c('stage.eyebrow')}
         tagline={c('stage.tagline')}
@@ -92,6 +94,7 @@ export default function PlatformPage({ content }) {
       />
 
       <ProductShowcase
+        id="trace"
         product="certify"
         eyebrow={c('trace.eyebrow')}
         tagline={c('trace.tagline')}

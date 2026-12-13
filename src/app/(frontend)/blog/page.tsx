@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 
 import JsonLd from '@/components/JsonLd'
+import { listingMetadata } from '@/lib/data/listing'
 import { getPosts } from '@/lib/data/posts'
-import { PAGE_DESCRIPTIONS, PAGE_TITLES } from '@/lib/pageMeta'
+import { PAGE_DESCRIPTIONS } from '@/lib/pageMeta'
 import { buildBreadcrumbLd, buildCollectionLd } from '@/lib/jsonLd'
-import { buildMetadata } from '@/lib/seo'
 import { SITE_URL } from '@/lib/site'
 import BlogIndexPage from '@/views/BlogIndexPage'
 
@@ -12,7 +12,7 @@ import BlogIndexPage from '@/views/BlogIndexPage'
 // backstop for scheduled posts, which publish outside a request.
 export const revalidate = 300
 
-export const metadata: Metadata = buildMetadata({ title: PAGE_TITLES.blog, description: PAGE_DESCRIPTIONS.blog, path: '/blog' })
+export const generateMetadata = (): Promise<Metadata> => listingMetadata('blog')
 
 export default async function Page() {
   const articles = await getPosts()

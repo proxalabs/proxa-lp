@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
+import Link from 'next/link';
 import Breadcrumbs from './Breadcrumbs';
 import { isNewsCategory } from '../lib/blog';
 import './ArticleLayout.css';
@@ -102,7 +103,7 @@ export default function ArticleLayout({ article }) {
             <p className="eyebrow"><img src={SYMBOL} alt="Proxa Labs" width="183" height="280" />{article.pillar}</p>
             <h1>{article.title}</h1>
             <div className="byline">
-              {!hideAuthor && <span className="b-name">{author.name}</span>}
+              {!hideAuthor && author.slug && <Link className="b-name" href={`/authors/${author.slug}`} rel="author">{author.name}</Link>}
               <span className="b-rest">
                 {bylineMeta.map((part, i) => (
                   <span key={i}>{i > 0 && <span className="sep">&bull;</span>}{part}</span>
@@ -190,7 +191,7 @@ export default function ArticleLayout({ article }) {
             <div className="biocard">
               {author.headshot && <img className="headshot" src={author.headshot} alt={author.name} width="66" height="66" loading="lazy" decoding="async" />}
               <div>
-                <p className="bio-name">{author.name}</p>
+                <p className="bio-name"><Link href={`/authors/${author.slug}`} rel="author">{author.name}</Link></p>
                 <p className="bio-role">{author.role}</p>
                 <p className="bio-text">{author.bio}</p>
               </div>
