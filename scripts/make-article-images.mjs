@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url'
 
 const W = 2000
 const H = 1050
-const G = 'stroke="#5d625f" stroke-width="5"'
-const O = 'stroke="#f5825f" stroke-width="9"'
+const G = 'stroke="#5d625f" stroke-width="6"'
+const O = 'stroke="#f5825f" stroke-width="11"'
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
 const line = (x1, y1, x2, y2, s = G) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${s}/>`
 
@@ -40,7 +40,7 @@ const ART = {
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
 const page = await browser.newPage({ viewport: { width: W, height: H } })
 for (const [name, art] of Object.entries(ART)) {
-  await page.setContent(`<body style="margin:0;background:#2a2e2d"><svg width="${W}" height="${H}" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-85)">${art}</g></svg></body>`)
+  await page.setContent(`<body style="margin:0;background:#2a2e2d"><svg width="${W}" height="${H}" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(1795 525) scale(.8) translate(-1880 -525)">${art}</g></svg></body>`)
   await page.screenshot({ path: fileURLToPath(new URL(`../public/assets/blog/${name}.jpg`, import.meta.url)), type: 'jpeg', quality: 88 })
   console.log('wrote', `public/assets/blog/${name}.jpg`)
 }
