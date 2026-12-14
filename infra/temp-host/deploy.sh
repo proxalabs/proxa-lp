@@ -115,6 +115,13 @@ prev="$(sed -n 's/^NEXT_DIST_DIR=//p' "$active_file" 2>/dev/null || true)"
 prev="${prev:-.next}"
 next=.next-a
 [ "$prev" = .next-a ] && next=.next-b
+# Before the build, so that the new pages are in it. Once per server: afterwards the articles
+# belong to the CMS, and one that an editor renamed or deleted must not come back.
+published=/opt/proxa-lp/articles-2026-12-published
+if [ ! -f "$published" ]; then
+  npx payload run scripts/publish-articles.ts < /dev/null
+  touch "$published"
+fi
 NEXT_DIST_DIR="$next" npm run build
 switch_to() {
   echo "NEXT_DIST_DIR=$1" > "$active_file"
