@@ -117,11 +117,14 @@ next=.next-a
 [ "$prev" = .next-a ] && next=.next-b
 # Before the build, so that the new pages are in it. Once per server: afterwards the articles
 # belong to the CMS, and one that an editor renamed or deleted must not come back.
-published=/opt/proxa-lp/articles-2026-12-published
-if [ ! -f "$published" ]; then
-  npx payload run scripts/publish-articles.ts < /dev/null
-  touch "$published"
-fi
+once() {
+  [ -f "/opt/proxa-lp/$1" ] && return 0
+  # Outside production mode, Payload also changes the database structure to match the code.
+  NODE_ENV=production npx payload run "$2" < /dev/null
+  touch "/opt/proxa-lp/$1"
+}
+once articles-2026-12-published scripts/publish-articles.ts
+once articles-2026-12-corrected scripts/correct-articles.ts
 NEXT_DIST_DIR="$next" npm run build
 switch_to() {
   echo "NEXT_DIST_DIR=$1" > "$active_file"
