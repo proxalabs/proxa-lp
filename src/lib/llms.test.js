@@ -57,3 +57,8 @@ test('no tag survives, however the HTML is nested or cut off', () => {
   for (const html of ['a <scr<b>ipt>b', 'a <<b>script>b', 'a <b', 'a <SCRIPT src="x">b</SCRIPT>']) assert.ok(!md(html).includes('<'), html)
   assert.equal(md('if 2 &lt; 3 &amp;&amp; <em>so on</em>'), 'if 2 < 3 && so on')
 })
+
+test('a link to another site keeps its address, so a source can still be followed', () => {
+  const md = bodyToMarkdown([{ type: 'html', html: '<ol><li><a href="https://x.org/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">A study</a>, X</li></ol>' }])
+  assert.equal(md, '- [A study](https://x.org/a?b=1&c=2), X')
+})

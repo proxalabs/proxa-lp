@@ -94,7 +94,9 @@ export function buildArticleLd(article, url, type = 'BlogPosting') {
     dateModified: article.updatedAt || article.isoDate || undefined,
     // A hidden or missing author is attributed to the organisation.
     author: author
-      ? { '@type': 'Person', '@id': personId(author.name), name: author.name, jobTitle: author.role || undefined, url: author.slug ? `${SITE_URL}/authors/${author.slug}` : undefined }
+      ? author.name === SITE_NAME
+        ? { '@type': 'Organization', '@id': ORG_ID, name: SITE_NAME, url: `${SITE_URL}/authors/${author.slug}` }
+        : { '@type': 'Person', '@id': personId(author.name), name: author.name, jobTitle: author.role || undefined, url: author.slug ? `${SITE_URL}/authors/${author.slug}` : undefined }
       : { '@id': ORG_ID },
     publisher: { '@type': 'Organization', '@id': ORG_ID, name: SITE_NAME, logo: { '@type': 'ImageObject', url: LOGO_URL } },
     articleSection: article.pillar || undefined,
@@ -116,7 +118,8 @@ export function buildAuthorLd(author) {
     name: author.name,
     isPartOf: { '@id': WEBSITE_ID },
     inLanguage: 'en-US',
-    mainEntity: {
+    // Articles by the company itself carry its name as their author.
+    mainEntity: author.name === SITE_NAME ? { '@type': 'Organization', '@id': ORG_ID, name: SITE_NAME, description: author.bio || undefined, url } : {
       '@type': 'Person',
       '@id': personId(author.name),
       name: author.name,

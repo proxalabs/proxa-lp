@@ -165,3 +165,13 @@ test('a listing page carries its items in order', () => {
   assert.equal(ld['@type'], 'Blog')
   assert.deepEqual(ld.mainEntity.itemListElement.map((i) => [i.position, i.url]), [[1, `${SITE}/blog/a`], [2, `${SITE}/blog/b`]])
 })
+
+test('articles by the company are by the organisation, not by a person of that name', () => {
+  const author = { name: 'Proxa Labs', slug: 'proxa-labs', bio: 'B.', links: [] }
+  const article = buildArticleLd({ title: 'T', author }, `${SITE}/blog/t`)
+  assert.deepEqual(article.author, { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Proxa Labs', url: `${SITE}/authors/proxa-labs` })
+  const profile = buildAuthorLd(author)
+  assert.equal(profile.mainEntity['@type'], 'Organization')
+  assert.equal(profile.mainEntity['@id'], `${SITE}/#org`)
+  assert.ok(!('jobTitle' in profile.mainEntity) && !('worksFor' in profile.mainEntity))
+})

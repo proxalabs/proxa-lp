@@ -86,6 +86,9 @@ navigation, redirects or a landing page's custom code.
 - Blog, News, Case studies and Videos stay out of search engines while they are empty, and
   open up by themselves with their first item.
 - Every author with a published article has a page at `/authors/<name>`.
+- The articles by Proxa Labs started in `src/content/articles`, with their sources. The first
+  deploy after they were merged puts them in the CMS (`scripts/publish-articles.ts`); edit them
+  there from then on.
 - On the live server (`INDEXNOW=1`) a published change is announced to Bing and other engines
   through IndexNow; `deploy.sh` announces the whole sitemap after a release. Google does not
   use IndexNow and reads the sitemap.

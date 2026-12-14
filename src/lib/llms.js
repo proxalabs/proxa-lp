@@ -58,8 +58,9 @@ const withoutTags = (html) =>
     .split('<')
     .map((part, i) => (i ? part.slice(part.indexOf('>') + 1) : part))
     .join('')
+// A link to another site is a source, so it keeps its address.
 const plain = (html) =>
-  withoutTags(String(html || '').replace(/<br\s*\/?>/g, '\n'))
+  withoutTags(String(html || '').replace(/<br\s*\/?>/g, '\n').replace(/<a href="(https?:[^"]+)"[^>]*>([^<]*)<\/a>/g, '[$2]($1)'))
     .replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENTITIES[m])
     .trim()
 
