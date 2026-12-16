@@ -1,0 +1,31 @@
+name: pull request closed
+
+# Tells the Tests portal that a pull request into develop was merged or closed: who merged it and who approved it.
+# On a merge the portal also takes that pull request's endpoint list as the repo's known endpoints.
+# It reads nothing of the pull request's code: the kit comes from develop.
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  tell-the-portal:
+    name: tell the portal
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          sparse-checkout: .github/ci-kit
+      - env:
+          CI_PORTAL_URL: ${{ vars.CI_PORTAL_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/ci-kit/kit.mjs pr-closed

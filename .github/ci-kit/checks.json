@@ -1,0 +1,46 @@
+{
+  "kit": 1,
+  "repo": "proxa-lp",
+  "checks": [
+    {
+      "id": "build", "title": "Build", "group": "Build", "default": "required", "locked": true,
+      "jobs": ["build"], "job_names": ["Build"],
+      "what": "Applies the migrations to an empty Postgres 16 and makes the production build (npm run ci). Then starts the built site on the runner and checks it twice: as a crawler (every page, status codes, metadata, structured data, sitemap, robots.txt, feeds) and as an editor (publish, edit, unpublish and trash content through the CMS API, and see what visitors get). No Docker image is built: the site ships as a build made on its server, by hand."
+    },
+    {
+      "id": "lint", "title": "Lint", "group": "Tests", "default": "required",
+      "jobs": ["lint"], "job_names": ["lint"],
+      "what": "ESLint over the whole repo (npm run lint), with the rules of Next.js and TypeScript."
+    },
+    {
+      "id": "unit-tests", "title": "Unit tests", "group": "Tests", "default": "required",
+      "jobs": ["unit"], "job_names": ["unit tests"],
+      "what": "Every node:test file under src: the pure logic of the site (routes, page copy, rich text, structured data, the form security helpers). No database and nothing outside is called."
+    },
+    {
+      "id": "api-exists", "title": "Addresses still exist", "group": "API", "default": "required", "changes": "report",
+      "jobs": ["api"], "job_names": ["api"],
+      "what": "Lists every address the site answers, from its code: the pages and route handlers of the app folder, the fixed redirects, and what the CMS serves under /api (collections, globals, the form endpoints). It does so on the pull request and on develop and compares the two. An address of develop that is gone blocks the merge until a super admin approves it here."
+    },
+    {
+      "id": "migrations", "title": "Migrations", "group": "Extras", "default": "report",
+      "jobs": ["migrations"], "job_names": ["migrations"],
+      "what": "Runs payload migrate on an empty Postgres 16. Then, on a second database, runs develop's own migrations first and the pull request's after them, so the new ones are tried on top of develop's schema. Also checks that no migration file develop already has was edited, renamed or removed."
+    },
+    {
+      "id": "deps-audit", "title": "Dependency audit", "group": "Extras", "default": "report",
+      "jobs": ["deps-audit"], "job_names": ["deps audit"],
+      "what": "npm audit of the packages that ship (dev tools left out). Fails on a known vulnerability rated high or critical."
+    },
+    {
+      "id": "secret-scan", "title": "Secret scan", "group": "Extras", "default": "report",
+      "jobs": ["secret-scan"], "job_names": ["secret scan"],
+      "what": "gitleaks over the commits of the pull request: keys, tokens and passwords that should not be in git."
+    },
+    {
+      "id": "sast", "title": "Static analysis", "group": "Extras", "default": "report",
+      "jobs": ["sast"], "job_names": ["sast"],
+      "what": "Semgrep with its default rules. Only what the pull request adds is reported, not what develop already has."
+    }
+  ]
+}
