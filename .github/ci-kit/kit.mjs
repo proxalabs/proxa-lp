@@ -581,6 +581,8 @@ const str = (v) => (typeof v === 'string' ? v : null);
 // "proxalabs/proxa-forge" -> "proxa-forge": the name the portal checks against the token
 const repoOf = (env, fallback) => String(env?.GITHUB_REPOSITORY ?? '').split('/')[1] || fallback || '';
 
+const NOREPLY = /@(?:[a-z0-9-]+\.)*noreply\.github\.com$/;
+
 // who wrote the commits: one row per github login, or per email or name when github knows no account for a commit
 function authorsOf(commits) {
   const authors = new Map();
@@ -588,8 +590,8 @@ function authorsOf(commits) {
     const login = str(c.author?.login);
     const name = clean(c.commit?.author?.name, 200) || null;
     let email = clean(c.commit?.author?.email, 320).toLowerCase() || null;
-    // github's stand-in address reaches nobody
-    if (email?.endsWith('noreply.github.com')) email = null;
+    // github's stand-in address reaches nobody: noreply.github.com itself or a name under it, and no other host
+    if (email && NOREPLY.test(email)) email = null;
     const key = login ? `login ${login}` : email ? `email ${email}` : name ? `name ${name}` : null;
     if (!key) continue;
     if (!authors.has(key)) authors.set(key, { login, name: null, email: null, commits: 0 });
