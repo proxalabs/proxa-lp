@@ -1,8 +1,15 @@
 name: CI
 
+# Every pull request into develop, tested one way in every repo. What runs, what blocks and what is only reported
+# is chosen in the Tests portal (https://operation.proxalabs.com/tests); when the portal does not answer, the
+# defaults of .github/ci-kit/checks.json apply. How this file is put together: .github/ci-kit/README.md.
+#
+# This repo is public. A pull request from a fork gets a read-only token and no id token: plan then uses the
+# defaults, report says that it could not send, and both stay green. Nothing here takes a secret, so keep it that
+# way: no pull_request_target, no secrets.
 on:
-  # PRs only
   pull_request:
+    branches: [develop]
 
 # a newer push supersedes the run before it — don't pay for both
 concurrency:
@@ -13,9 +20,36 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # an Actions variable moves the portal; without one the kit uses its own address
+  CI_PORTAL_URL: ${{ vars.CI_PORTAL_URL }}
+
 jobs:
+  # asks the portal what to run. Never fails because of the portal: it falls back to checks.json
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      states: ${{ steps.plan.outputs.states }}
+      api: ${{ steps.plan.outputs.api }}
+      source: ${{ steps.plan.outputs.source }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/ci-kit
+      - id: plan
+        run: node .github/ci-kit/kit.mjs plan
+
+  # the one check nobody can switch off: the migrations apply, the production build is made, and the built site
+  # starts and answers. There is no Docker image to build: the site ships as a build made on its own server, by
+  # hand (infra/temp-host/deploy.sh)
   build:
     name: Build
+    needs: [plan]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The build prerenders pages from the database, so it needs one. This is a
@@ -53,41 +87,344 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Unit tests
-        run: npm test
-
       # Apply the migrations to the empty database, then build against it.
       - name: Migrate and build
+        id: build
         run: npm run ci
 
       # Serve the build and check it the way a crawler and an editor would:
       # status codes, metadata, structured data, sitemap; then publish, edit,
       # unpublish and trash content through the CMS API and watch the public site.
-      - name: Check the running site
+      - name: Start the site
+        id: start
         run: |
           npm start > server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/robots.txt && break; sleep 1; done
-          node scripts/verify-site.mjs
-          node scripts/e2e-check.mjs
+          # red here, and not one step later, when the site never came up
+          curl -sf -o /dev/null http://localhost:3000/robots.txt
+
+      - name: Check the running site as a crawler
+        id: verify
+        run: node scripts/verify-site.mjs
+
+      - name: Check the running site as an editor
+        id: e2e
+        run: node scripts/e2e-check.mjs
 
       - name: Server log
         if: failure()
         run: tail -n 100 server.log
 
-  # the one check to require: fails unless every job above passed or was skipped
+      - name: what the build tested, for the portal
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          STEPS: >-
+            [["payload migrate on an empty Postgres 16, then next build (npm run ci)", "${{ steps.build.outcome }}"],
+             ["the built site started (npm start) and answered GET /robots.txt", "${{ steps.start.outcome }}"],
+             ["as a crawler: every page, status codes, metadata, structured data, sitemap, robots.txt, feeds (scripts/verify-site.mjs)", "${{ steps.verify.outcome }}"],
+             ["as an editor: publish, edit, unpublish and trash content through the CMS API, and what visitors then see (scripts/e2e-check.mjs)", "${{ steps.e2e.outcome }}"]]
+        run: node .github/ci-kit/kit.mjs detail --check build --steps "$STEPS"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-build
+          path: ci-detail-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  lint:
+    name: lint
+    needs: [plan]
+    if: ${{ fromJSON(needs.plan.outputs.states)['lint'] != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - id: lint
+        run: npm run lint
+      - if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          STEPS: '[["ESLint over the whole repo (npm run lint)", "${{ steps.lint.outcome }}"]]'
+        run: node .github/ci-kit/kit.mjs detail --check lint --steps "$STEPS"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-lint
+          path: ci-detail-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  unit:
+    name: unit tests
+    needs: [plan]
+    if: ${{ fromJSON(needs.plan.outputs.states)['unit-tests'] != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # the package's own `test` script, with the portal's reporter next to the usual one
+      - run: node .github/ci-kit/node-test-reporter.mjs run ci-tests.json test
+      - if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node .github/ci-kit/kit.mjs detail --check unit-tests --json ci-tests.json
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-unit-tests
+          path: ci-detail-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # is every address of develop still there? the list comes from the code on both sides: no build, nothing is called
+  api:
+    name: api
+    needs: [plan]
+    if: ${{ fromJSON(needs.plan.outputs.states)['api-exists'] != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: the endpoints of this pull request
+        run: node .github/ci-kit/inventory.mjs > head.json
+      # develop's code is read with develop's packages: the same folder when the lockfile did not change
+      - name: the packages of develop
+        run: |
+          if cmp -s package-lock.json base/package-lock.json; then
+            ln -s ../node_modules base/node_modules
+          else
+            (cd base && npm ci)
+          fi
+      - name: the endpoints of develop
+        run: |
+          if [ -f base/.github/ci-kit/inventory.mjs ]; then
+            # develop's own lister on develop's code: a pull request cannot hide a removal by changing the lister
+            node base/.github/ci-kit/inventory.mjs > base.json
+          elif node .github/ci-kit/inventory.mjs --root base > base.json; then
+            echo "::notice::develop has no lister yet, so this pull request's lister read develop's code"
+          else
+            echo "::warning::develop's endpoints could not be listed, so nothing can be seen as removed in this run"
+            echo '{"kit":1,"stack":"next-payload","endpoints":[]}' > base.json
+          fi
+      - name: compare
+        env:
+          CI_API: ${{ needs.plan.outputs.api }}
+        run: node .github/ci-kit/kit.mjs api-diff --base base.json --head head.json
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-api-exists
+          path: |
+            ci-detail-*.json
+            ci-api.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  migrations:
+    name: migrations
+    needs: [plan]
+    if: ${{ fromJSON(needs.plan.outputs.states)['migrations'] != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # a throwaway Postgres for the job, as in the build; the values are not secrets
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: proxa
+          POSTGRES_PASSWORD: proxa
+          POSTGRES_DB: proxa_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U proxa -d proxa_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      # develop's migrations run with develop's packages: the same folder when the lockfile did not change
+      - name: the packages of develop
+        run: |
+          if cmp -s package-lock.json base/package-lock.json; then
+            ln -s ../node_modules base/node_modules
+          else
+            (cd base && npm ci)
+          fi
+      - env:
+          CI_PG: postgres://proxa:proxa@localhost:5432/proxa_ci
+        run: node .github/ci-kit/migrations.mjs --base base
+      - if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node .github/ci-kit/kit.mjs detail --check migrations --json ci-migrations.json
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-migrations
+          path: ci-detail-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deps-audit:
+    name: deps audit
+    needs: [plan]
+    if: ${{ fromJSON(needs.plan.outputs.states)['deps-audit'] != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # reads the lockfile and asks the registry; nothing is installed. dev tools do not ship, so they are left out
+      - name: npm audit (what ships, high and critical)
+        run: |
+          code=0
+          npm audit --omit=dev --audit-level=high --json > npm-audit.json || code=$?
+          node .github/ci-kit/kit.mjs detail --check deps-audit --audit npm-audit.json || true
+          npm audit --omit=dev --audit-level=high || true
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-deps-audit
+          path: ci-detail-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  secret-scan:
+    name: secret scan
+    needs: [plan]
+    if: ${{ fromJSON(needs.plan.outputs.states)['secret-scan'] != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: bash .github/ci-kit/tools.sh gitleaks
+      # the commits of this pull request only; a finding is shown by rule and place, never with the secret itself
+      - name: gitleaks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=0
+          gitleaks git . --redact --no-banner --log-opts="--no-merges $BASE..$HEAD" \
+            --report-format sarif --report-path gitleaks.sarif --exit-code 1 || code=$?
+          node .github/ci-kit/kit.mjs detail --check secret-scan --sarif gitleaks.sarif || true
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-secret-scan
+          path: ci-detail-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  sast:
+    name: sast
+    needs: [plan]
+    if: ${{ fromJSON(needs.plan.outputs.states)['sast'] != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: bash .github/ci-kit/tools.sh semgrep
+      # only what this pull request adds: develop's own findings are not this pull request's to answer for
+      - name: semgrep (default rules, new findings only)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=0
+          semgrep scan --config p/default --metrics=off --baseline-commit "$BASE" --error --quiet \
+            --sarif --output semgrep.sarif || code=$?
+          node .github/ci-kit/kit.mjs detail --check sast --sarif semgrep.sarif || true
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-detail-sast
+          path: ci-detail-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # the one check branch protection requires. Red when a required check failed or was cancelled; a check that is
+  # report only or off never makes it red
   ci-ok:
     name: ci ok
     if: always()
-    needs: [build]
+    needs: [plan, build, lint, unit, api, migrations, deps-audit, secret-scan, sast]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check job results
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/ci-kit
+      - name: the gate
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-        run: |
-          echo "$RESULTS"
-          echo "$RESULTS" | jq -e 'length > 0 and all(. == "success" or . == "skipped")'
+          NEEDS: ${{ toJSON(needs) }}
+          CI_STATES: ${{ needs.plan.outputs.states }}
+        run: node .github/ci-kit/kit.mjs gate
+
+  # tells the portal what ran. Not for a run that was cancelled (a newer push replaced it), and never the reason
+  # a pull request cannot merge
+  report:
+    name: report
+    if: ${{ !cancelled() }}
+    needs: [plan, build, lint, unit, api, migrations, deps-audit, secret-scan, sast, ci-ok]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/ci-kit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ci-detail-*
+          path: ci-details
+      - name: report to the Tests portal
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          CI_STATES: ${{ needs.plan.outputs.states }}
+          CI_SOURCE: ${{ needs.plan.outputs.source }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/ci-kit/kit.mjs report

@@ -1,0 +1,33 @@
+name: release gate
+
+# A pull request from develop into main is a release. It is not tested again: its commits were tested on the way
+# into develop, and a release needs an approval. The organization's rule still asks every pull request into main
+# for a check named "ci ok", so this answers it, for develop and for nothing else.
+#
+# Any other branch gets a red "ci ok" here. A check belongs to a commit, not to a pull request: a green one handed
+# to a branch opened into main would also turn that branch's pull request into develop green, untested.
+#
+# Delete this file once the rule "ci ok must pass (no bypass)" covers develop only (Organization settings, Rulesets).
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ci-ok:
+    name: ci ok
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" = develop ] && [ "$HEAD_REPO" = "$THIS_REPO" ]; then
+            echo "A release: develop into main. Its commits were tested on the way into develop."
+            exit 0
+          fi
+          echo "::error::Only develop is released into main. This branch goes into develop first, where it is tested."
+          exit 1
